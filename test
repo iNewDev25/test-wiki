@@ -1,0 +1,244 @@
+void automation.updateContactPortalProfileRankingDate(Int cycleId)
+{
+try 
+{
+	// Get the Cycle record using invokeConnector
+	getParams = Map();
+	getParams.put("module","Cycles");
+	getParams.put("id",cycleId);
+	getResponse = zoho.crm.invokeConnector("crm.get",getParams);
+	if(getResponse != null && getResponse.get("status_code") == 200)
+	{
+		response = getResponse.get("response");
+		responseMap = response.toMap();
+		dataList = responseMap.get("data");
+		if(dataList != null && dataList.size() > 0)
+		{
+			cycleRecord = dataList.get(0);
+			cycleName = cycleRecord.get("Name");
+			if(cycleName == null)
+			{
+				cycleName = "";
+			}
+			info "Starting RANKING DATE update process for Cycle: " + cycleName;
+			info "Will set Portal_Profile to 'דירוג מכינות' for paid contacts only";
+			totalFetched = 0;
+			totalUpdated = 0;
+			failedUpdates = 0;
+			allContactIds = list();
+			page = 1;
+			hasMore = true;
+			// Search for contacts using invokeConnector - WITH PAID CHECK
+			for each  i in {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75}
+			{
+				if(hasMore)
+				{
+					// Use search with invokeConnector - WITH PAID CHECK
+					searchParams = Map();
+					searchParams.put("module","Contacts");
+					searchParams.put("criteria","(Current_Cycle:equals:" + cycleName + ")and(Paid:equals:true)");
+					searchParams.put("page",page);
+					searchParams.put("per_page",200);
+					searchResponse = zoho.crm.invokeConnector("crm.search",searchParams);
+					if(searchResponse != null && searchResponse.get("status_code") == 200)
+					{
+						searchData = searchResponse.get("response");
+						searchMap = searchData.toMap();
+						contacts = searchMap.get("data");
+						if(contacts != null && contacts.size() > 0)
+						{
+							for each  contact in contacts
+							{
+								allContactIds.add(contact.get("id"));
+							}
+							totalFetched = totalFetched + contacts.size();
+							info "Fetched " + contacts.size() + " contacts from page " + page + ". Total so far: " + totalFetched;
+							// Check if more records exist
+							infoObj = searchMap.get("info");
+							if(infoObj != null)
+							{
+								moreRecords = infoObj.get("more_records");
+								if(moreRecords == true)
+								{
+									page = page + 1;
+								}
+								else
+								{
+									hasMore = false;
+									info "Reached last page. Total contacts found: " + totalFetched;
+								}
+							}
+							else
+							{
+								if(contacts.size() < 200)
+								{
+									hasMore = false;
+								}
+								else
+								{
+									page = page + 1;
+								}
+							}
+						}
+						else
+						{
+							hasMore = false;
+							if(page == 1)
+							{
+								info "No contacts found matching criteria";
+							}
+							else
+							{
+								info "No more contacts found. Search complete.";
+							}
+						}
+					}
+					else
+					{
+						info "Search error at page " + page + ": " + searchResponse;
+						hasMore = false;
+					}
+				}
+			}
+			info "Total contacts to update: " + allContactIds.size();
+			if(allContactIds.size() > 0)
+			{
+				batchSize = 100;
+				totalBatches = allContactIds.size() / batchSize;
+				if(allContactIds.size() % batchSize > 0)
+				{
+					totalBatches = totalBatches + 1;
+				}
+				currentBatch = 0;
+				startIndex = 0;
+				// Process updates in batches
+				for each  dummy in {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150}
+				{
+					if(startIndex < allContactIds.size())
+					{
+						currentBatch = currentBatch + 1;
+						endIndex = startIndex + batchSize;
+						if(endIndex > allContactIds.size())
+						{
+							endIndex = allContactIds.size();
+						}
+						batchIds = allContactIds.subList(startIndex,endIndex);
+						updateData = list();
+						for each  contactId in batchIds
+						{
+							updateRecord = Map();
+							updateRecord.put("id",contactId);
+							updateRecord.put("Portal_Profile","דירוג מכינות");
+							updateData.add(updateRecord);
+						}
+						// Use update with invokeConnector
+						updateParams = Map();
+						updateParams.put("module","Contacts");
+						updateParams.put("data",updateData);
+						info "Processing batch " + currentBatch + "/" + totalBatches + " with " + updateData.size() + " contacts";
+						updateResponse = zoho.crm.invokeConnector("crm.update",updateParams);
+						if(updateResponse != null && updateResponse.get("status_code") == 200)
+						{
+							updateResult = updateResponse.get("response");
+							updateMap = updateResult.toMap();
+							updatedRecords = updateMap.get("data");
+							if(updatedRecords != null)
+							{
+								batchSuccess = 0;
+								batchFailed = 0;
+								for each  record in updatedRecords
+								{
+									code = record.get("code");
+									status = record.get("status");
+									if(code == "SUCCESS" || status == "success")
+									{
+										batchSuccess = batchSuccess + 1;
+									}
+									else
+									{
+										batchFailed = batchFailed + 1;
+										message = record.get("message");
+										if(message != null)
+										{
+											info "Update failed: " + message;
+										}
+									}
+								}
+								totalUpdated = totalUpdated + batchSuccess;
+								failedUpdates = failedUpdates + batchFailed;
+								info "Batch " + currentBatch + " completed. Success: " + batchSuccess + ", Failed: " + batchFailed;
+							}
+							else
+							{
+								totalUpdated = totalUpdated + updateData.size();
+								info "Batch " + currentBatch + " completed successfully";
+							}
+						}
+						else
+						{
+							info "Error updating batch " + currentBatch + ": " + updateResponse;
+							failedUpdates = failedUpdates + updateData.size();
+						}
+						startIndex = endIndex;
+					}
+				}
+				info "========================================";
+				info "RANKING DATE Update Process Completed for Cycle: " + cycleName;
+				info "Total Contacts Found: " + allContactIds.size();
+				info "Successfully Updated: " + totalUpdated;
+				info "Failed Updates: " + failedUpdates;
+				info "Portal Profile set to: דירוג מכינות";
+				info "========================================";
+				if(allContactIds.size() > 1000)
+				{
+					subject = "Ranking Stage Opened - Cycle: " + cycleName;
+					body = "The ranking stage has been opened successfully.\n\n";
+					body = body + "Cycle Name: " + cycleName + "\n";
+					body = body + "Ranking Date Reached - Ranking Portal Opened\n\n";
+					body = body + "Successfully Updated: " + totalUpdated + " contacts\n";
+					body = body + "Failed Updates: " + failedUpdates + " contacts\n";
+					body = body + "Total Processed: " + (totalUpdated + failedUpdates) + " contacts\n\n";
+					body = body + "Portal Profile has been set to 'דירוג מכינות' (Ranking Preparatory Programs) for all paid contacts in this cycle.";
+					sendmail
+					[
+						from :zoho.adminuserid
+						to :zoho.loginuserid
+						subject :subject
+						message :body
+					]
+					info "Notification email sent";
+				}
+			}
+			else
+			{
+				info "No contacts found matching the criteria for Cycle: " + cycleName;
+			}
+		}
+		else
+		{
+			info "Cycle record not found in response";
+		}
+	}
+	else
+	{
+		info "Failed to get Cycle record. Response: " + getResponse;
+	}
+}
+catch (e)
+{
+	info "Critical error in updateContactPortalProfileRankingDate: " + e.toString();
+	subject = "URGENT: Ranking Stage Error - Cycle ID: " + cycleId;
+	body = "An error occurred during the ranking stage opening process.\n\n";
+	body = body + "Cycle ID: " + cycleId + "\n";
+	body = body + "Error Message: " + e.toString() + "\n\n";
+	body = body + "Please check the function logs for more details.";
+	sendmail
+	[
+		from :zoho.adminuserid
+		to :zoho.loginuserid
+		subject :subject
+		message :body
+	]
+	info "Error notification email sent";
+}
+}
